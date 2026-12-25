@@ -218,6 +218,10 @@ class OpenEMSChannel(OpenEMSDataHandler):
         # last accepted value of a counter, kept while the channel has no value
         self._last_counter_value: float | None = None
 
+    def option_key(self, value: int) -> str | None:
+        """Return the option key of an enum value, None if it has none."""
+        return self._option_keys_by_value.get(value)
+
     def _channel_kind(self, channel_json: dict[str, Any]) -> ChannelKind:
         if channel_json.get("accessMode") == "WO":
             return ChannelKind.WRITE_ONLY
@@ -1010,6 +1014,13 @@ class OpenEMSComponent:
             )
         )
 
+    def option_key(self, channel_id: str, value: int) -> str | None:
+        """Return the option key of an enum value of a channel, None if unknown."""
+        for channel in self._channels:
+            if isinstance(channel, OpenEMSChannel) and channel.name == channel_id:
+                return channel.option_key(value)
+        return None
+
     @property
     def channels(self) -> list[OpenEMSDataHandler]:
         """Return all channels of the component, including derived channels."""
@@ -1401,7 +1412,7 @@ class OpenEMSEdge:
                 edgeId=self._id, payload=edge_call
             )
         )
-        return parse_schedule(response["payload"]["result"])
+        return parse_schedule(response["payload"]["result"], self.components)
 
     @property
     def manufacturer(self) -> str | None:
