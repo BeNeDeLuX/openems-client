@@ -325,6 +325,33 @@ async def test_measurement(type_: str, unit: str, measurement: bool) -> None:
 
 
 @pytest.mark.parametrize(
+    ("component", "channel", "measurement"),
+    [
+        pytest.param("ctrlGridOptimizedCharge0", "TargetMinute", True, id="listed"),
+        pytest.param("meter0", "TargetMinute", False, id="other_component"),
+        pytest.param("meter0", "MeterPowerFactor", True, id="any_component"),
+        pytest.param("battery0", "Tower1MaxCellVoltage", True, id="pattern"),
+        pytest.param("battery0", "Tower1MaxCellVoltageLimit", False, id="partial_match"),
+    ],
+)
+async def test_unitless_measurement(
+    component: str, channel: str, measurement: bool
+) -> None:
+    """Measured values without unit are measurements, other numbers are not."""
+    edge = _make_edge(
+        {
+            component: {
+                "properties": {},
+                "channels": [_channel(channel, "INTEGER", "")],
+            }
+        }
+    )
+    handler = edge.components[component].channels_of(ChannelKind.SENSOR)[0]
+    assert handler.unit is None
+    assert handler.measurement is measurement
+
+
+@pytest.mark.parametrize(
     ("component", "channel", "unit", "quantity"),
     [
         pytest.param(

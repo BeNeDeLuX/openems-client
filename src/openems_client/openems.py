@@ -111,10 +111,14 @@ class OpenEMSDataHandler:
                 case "resetting_counter":
                     self.cumulative = True
                     self._resets = True
-        # a measured value with a unit, eg power; numbers without unit are codes, IDs or settings.
+        # a measured value, eg power; numbers without unit are codes, IDs or settings,
+        # except the ones in config/unitless_measurements.json.
         # Other energy values, eg forecasts, are no measurement either.
         self.measurement: bool = (
-            info.unit is not None
+            (
+                info.unit is not None
+                or CONFIG.is_unitless_measurement(component.name, name)
+            )
             and not self.cumulative
             and self.quantity is not Quantity.ENERGY
         )

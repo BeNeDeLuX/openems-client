@@ -1,0 +1,24 @@
+[
+  {
+    "component_regexp": ".*",
+    "channels": [
+      "MeterPowerFactor",
+      "S1\\d\\dPf"
+    ]
+  },
+  {
+    "component_regexp": "battery\\d+",
+    "channels": [
+      "Tower\\d+(Soc|Soh|Current|Voltage|PackVoltage|RemainingCapacity)",
+      "Tower\\d+(Min|Max|Avarage)CellVoltage",
+      "Tower\\d+(MinTemperature|MaxTemperature|TemperaturePreMos)"
+    ]
+  },
+  {
+    "component_regexp": "ctrlGridOptimizedCharge\\d+",
+    "channels": [
+      "(Predicted)?TargetMinute",
+      "PredictedTargetMinuteAdjusted"
+    ]
+  }
+]

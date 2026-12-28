@@ -29,6 +29,11 @@ class OpenEMSConfig:
         # meaning of energy channels whose unit is no counter, eg capacities
         with (path / "energy_channels.json").open(encoding=ENCODING) as energy_file:
             self.energy_channels: list[dict[str, Any]] = json.load(energy_file)
+        # measured values which OpenEMS reports without unit
+        with (path / "unitless_measurements.json").open(
+            encoding=ENCODING
+        ) as unitless_file:
+            self.unitless_measurements: list[dict[str, Any]] = json.load(unitless_file)
         # spelling of acronyms in display names, by lower case word
         with (path / "acronyms.json").open(encoding=ENCODING) as acronyms_file:
             self.acronyms: dict[str, str] = json.load(acronyms_file)
@@ -120,6 +125,15 @@ class OpenEMSConfig:
                 ):
                     return kind
         return None
+
+    def is_unitless_measurement(self, component_name: str, channel_name: str) -> bool:
+        """Return True if the channel is a measured value despite having no unit."""
+        return any(
+            re.fullmatch(pattern, channel_name)
+            for entry in self.unitless_measurements
+            if re.fullmatch(entry["component_regexp"], component_name)
+            for pattern in entry["channels"]
+        )
 
     def has_primary_channels(self, component_name: str) -> bool:
         """Return True if the component has at least one primary channel."""
