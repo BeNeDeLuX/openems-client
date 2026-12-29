@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -36,6 +36,19 @@ class EssMode(StrEnum):
     PEAK_SHAVING = "peak_shaving"
     AVOID_GRID_SELL_LIMIT = "avoid_grid_sell_limit"
 
+
+class PeriodType(StrEnum):
+    """Type of a period of the schedule."""
+
+    HISTORY = "history"
+    PREDICTION = "prediction"
+
+
+# fixed resolutions of the energy scheduler of OpenEMS
+_PERIOD_DURATIONS = {
+    PeriodType.HISTORY: timedelta(minutes=5),
+    PeriodType.PREDICTION: timedelta(minutes=15),
+}
 
 # modes of the single ESS controller (EssMode of OpenEMS)
 _ESS_SINGLE_MODES = {
@@ -110,8 +123,9 @@ class SchedulePeriod:
     """Period of the schedule. Powers in W, unknown values are None."""
 
     time: datetime
-    # "history" or "prediction"
-    type: str
+    type: PeriodType
+    # 5 minutes for the history, 15 minutes for predictions
+    duration: timedelta
     pv_power: float | None
     consumption_power: float | None
     unmanaged_consumption_power: float | None
@@ -129,15 +143,15 @@ class SchedulePeriod:
 
 
 def schedule_start(start: datetime) -> str:
-    """Return the "from" parameter of getSchedule, at a full quarter hour in UTC.
+    """Return the "from" parameter of getSchedule.
 
-    Raise ValueError for a time without time zone.
+    The offset of "start" is kept: the edge determines the start of the day in it.
+    It also rounds down to the quarter hour. Raise ValueError for a time without
+    time zone.
     """
     if start.utcoffset() is None:
         raise ValueError("The start of the schedule needs a time zone")
-    start = start.astimezone(UTC)
-    start = start.replace(minute=start.minute // 15 * 15, second=0, microsecond=0)
-    return start.isoformat().replace("+00:00", "Z")
+    return start.isoformat()
 
 
 def parse_schedule(
@@ -184,9 +198,11 @@ def _parse_period(
         if handler.factory_id == _EVSE_FACTORY
         and handler.managed_consumption is not None
     ]
+    period_type = PeriodType(str(entry["type"]).lower())
     return SchedulePeriod(
         time=datetime.fromisoformat(entry["timestamp"]),
-        type=str(entry.get("type", "")).lower(),
+        type=period_type,
+        duration=_PERIOD_DURATIONS[period_type],
         pv_power=values.get("ProductionActivePower"),
         consumption_power=values.get("ConsumptionActivePower"),
         unmanaged_consumption_power=values.get("UnmanagedConsumptionActivePower"),

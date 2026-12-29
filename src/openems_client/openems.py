@@ -1396,12 +1396,17 @@ class OpenEMSEdge:
             self._update_state = state
         return state
 
-    async def get_schedule(self, start: datetime) -> list[SchedulePeriod]:
+    async def get_energy_schedule(self, start: datetime) -> list[SchedulePeriod]:
         """Return the schedule of the energy scheduler, as shown in the OpenEMS UI.
 
-        The edge returns the history from the start of the day of "start" (UTC) and
-        the predictions for at least 24 hours after "start". Raise ValueError if
-        "start" has no time zone.
+        The edge returns the periods from the start of the day of "start", in the
+        time zone of "start", up to the end of the day 24 hours after "start". A
+        "start" at midnight returns exactly that day. Raise ValueError if "start"
+        has no time zone.
+
+        For a "start" on a future day the edge may return no modes (ess_mode and
+        handlers empty): it looks up the planned modes by time including the time
+        zone, which then comes from the request. A "start" of now is not affected.
         """
         schedule_call = wrap_jsonrpc("getSchedule", **{"from": schedule_start(start)})
         edge_call = wrap_jsonrpc(

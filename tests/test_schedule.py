@@ -8,7 +8,7 @@ import pytest
 from openems_client.exceptions import OpenEMSConnectionError, OpenEMSError
 from openems_client.helpers import to_snake_case
 from openems_client.openems import OpenEMSBackend, OpenEMSComponent
-from openems_client.schedule import EssMode, parse_schedule, schedule_start
+from openems_client.schedule import EssMode, PeriodType, parse_schedule, schedule_start
 from openems_client.testing import FakeConnection
 
 # custom component IDs, the controllers are found by their factory ID
@@ -72,19 +72,20 @@ def _components() -> dict[str, OpenEMSComponent]:
 
 
 async def test_get_schedule() -> None:
-    """The request starts at a quarter hour, the periods are parsed."""
+    """The request keeps the offset of the start, the periods are parsed."""
     backend = _backend()
     connection = backend.connection
     assert isinstance(connection, FakeConnection)
     connection.set_result("getSchedule", {"data": [PERIOD]})
 
     start = datetime(2026, 12, 23, 21, 44, 12, tzinfo=timezone(timedelta(hours=1)))
-    (period,) = await backend.the_edge.get_schedule(start)
+    (period,) = await backend.the_edge.get_energy_schedule(start)
 
     assert connection.requests[-1].method == "getSchedule"
-    assert connection.requests[-1].params == {"from": "2026-12-23T20:30:00Z"}
+    assert connection.requests[-1].params == {"from": "2026-12-23T21:44:12+01:00"}
     assert period.time == datetime(2026, 12, 24, 1, 30, tzinfo=UTC)
-    assert period.type == "prediction"
+    assert period.type is PeriodType.PREDICTION
+    assert period.duration == timedelta(minutes=15)
     assert period.ess_mode is EssMode.CHARGE_FROM_GRID_50
     assert period.consumption_power == 11544
     assert period.wallbox_power == 11040
@@ -102,7 +103,7 @@ async def test_get_schedule_error() -> None:
     connection.set_result("getSchedule", OpenEMSConnectionError("lost"))
 
     with pytest.raises(OpenEMSConnectionError):
-        await backend.the_edge.get_schedule(datetime.now(UTC))
+        await backend.the_edge.get_energy_schedule(datetime.now(UTC))
 
 
 @pytest.mark.parametrize(
@@ -135,7 +136,25 @@ def test_single_controller_takes_precedence() -> None:
     assert period.ess_mode is EssMode.BALANCING
 
 
-@pytest.mark.parametrize("result", [{}, {"data": [{}]}, {"data": None}])
+def test_history_period() -> None:
+    """History periods last 5 minutes."""
+    result = {"data": [PERIOD | {"type": "HISTORY"}]}
+    (period,) = parse_schedule(result, _components())
+    assert period.type is PeriodType.HISTORY
+    assert period.duration == timedelta(minutes=5)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        {},
+        {"data": [{}]},
+        {"data": None},
+        # the type is required, like the timestamp
+        {"data": [{"timestamp": "2026-12-24T01:30:00Z"}]},
+        {"data": [PERIOD | {"type": "FUTURE"}]},
+    ],
+)
 def test_unexpected_schedule(result: dict[str, Any]) -> None:
     """An unexpected result raises an OpenEMSError."""
     with pytest.raises(OpenEMSError):
