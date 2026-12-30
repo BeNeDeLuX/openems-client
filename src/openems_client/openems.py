@@ -1401,8 +1401,9 @@ class OpenEMSEdge:
 
         The edge returns the periods from the start of the day of "start", in the
         time zone of "start", up to the end of the day 24 hours after "start". A
-        "start" at midnight returns exactly that day. Raise ValueError if "start"
-        has no time zone.
+        "start" at midnight returns 24 hours, which differ from the local day by one
+        hour on days with a daylight saving time change: the edge only gets the UTC
+        offset of "start". Raise ValueError if "start" has no time zone.
 
         For a "start" on a future day the edge may return no modes (ess_mode and
         handlers empty): it looks up the planned modes by time including the time

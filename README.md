@@ -263,12 +263,17 @@ mode (`EssMode`) and the prices per kWh. Unknown values are `None`.
 
 The edge starts at the beginning of the day of `start` in the time zone of
 `start`, so pass a time in the local time zone of the edge, not in UTC. It
-returns the periods up to the end of the day 24 hours later, or exactly one day
-for a `start` at midnight. `period.type` is `PeriodType.HISTORY` for measured
-periods of 5 minutes and `PeriodType.PREDICTION` for predicted periods of
-15 minutes; `period.duration` holds the length, e.g. to convert power into
-energy (`power * duration`). For a `start` on a future day the edge may return
-no modes, as it looks them up by time including the time zone of the request.
+returns the periods up to the end of the day 24 hours later, or 24 hours for a
+`start` at midnight. The edge only gets the UTC offset of `start`, so on days
+with a daylight saving time change these 24 hours are one hour shorter or longer
+than the local day.
+
+`period.type` is `PeriodType.HISTORY` for measured periods of 5 minutes and
+`PeriodType.PREDICTION` for predicted periods of 15 minutes; `period.duration`
+holds the length, e.g. to convert power into energy in Wh
+(`power * (duration / timedelta(hours=1))`). For a `start` on a future day the
+edge may return no modes, as it looks them up by time including the time zone of
+the request.
 
 `period.handlers` holds the plan of each controller by component ID. Its
 `mode_key` is the option key of the mode channel of the controller (e.g.
